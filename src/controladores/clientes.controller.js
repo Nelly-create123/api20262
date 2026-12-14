@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import { conmysql } from '../bd.js';
+import { siguienteId } from '../utilidades.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'MiClaveSecretaSuperSegura2026';
 
@@ -45,7 +46,7 @@ export const getClientes = async (req, res) => {
 // 2. Obtener un cliente por ID (GET)
 export const getClienteXid = async (req, res) => {
     try {
-        const [rows] = await conmysql.query('SELECT * FROM clientes WHERE id = ?', [req.params.id]);
+        const [rows] = await conmysql.query('SELECT * FROM clientes WHERE cli_id = ?', [req.params.id]);
         if (rows.length <= 0) return res.status(404).json({ message: 'Cliente no encontrado' });
         res.json(rows[0]);
     } catch (error) {
@@ -55,20 +56,28 @@ export const getClienteXid = async (req, res) => {
 };
 
 // 3. Insertar un cliente (POST)
+// campos de la tabla clientes
+const datosCliente = (body) => [
+    body.cli_identificacion ?? null,
+    body.cli_nombre ?? body.nombre ?? null,
+    body.cli_telefono ?? body.telefono ?? null,
+    body.cli_correo ?? body.correo ?? null,
+    body.cli_direccion ?? null,
+    body.cli_pais ?? null,
+    body.cli_ciudad ?? null,
+];
+
 export const postCliente = async (req, res) => {
     try {
-        const { nombre, apellido, correo, telefono } = req.body;
-        const [rows] = await conmysql.query(
-            'INSERT INTO clientes (nombre, apellido, correo, telefono) VALUES (?, ?, ?, ?)',
-            [nombre, apellido, correo, telefono]
+        // el id no es AUTO_INCREMENT en la base, se calcula el siguiente
+        const cli_id = await siguienteId(conmysql, 'clientes', 'cli_id');
+        await conmysql.query(
+            `INSERT INTO clientes (cli_id, cli_identificacion, cli_nombre, cli_telefono, cli_correo,
+                                   cli_direccion, cli_pais, cli_ciudad, cli_activo)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+            [cli_id, ...datosCliente(req.body)]
         );
-        res.send({
-            id: rows.insertId,
-            nombre,
-            apellido,
-            correo,
-            telefono,
-        });
+        res.status(201).json({ ok: true, cli_id, id: cli_id, message: 'Cliente registrado' });
     } catch (error) {
         console.error('ERROR postCliente:', error);
         return res.status(500).json({ message: 'Algo salió mal', error: error.message });
@@ -79,10 +88,11 @@ export const postCliente = async (req, res) => {
 export const putCliente = async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, apellido, correo, telefono } = req.body;
         const [result] = await conmysql.query(
-            'UPDATE clientes SET nombre = ?, apellido = ?, correo = ?, telefono = ? WHERE id = ?',
-            [nombre, apellido, correo, telefono, id]
+            `UPDATE clientes SET cli_identificacion = ?, cli_nombre = ?, cli_telefono = ?, cli_correo = ?,
+                                 cli_direccion = ?, cli_pais = ?, cli_ciudad = ?
+             WHERE cli_id = ?`,
+            [...datosCliente(req.body), id]
         );
         if (result.affectedRows === 0) return res.status(404).json({ message: 'Cliente no encontrado' });
         res.json({ message: 'Cliente actualizado correctamente' });
@@ -96,10 +106,10 @@ export const putCliente = async (req, res) => {
 export const patchCliente = async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre, apellido, correo, telefono } = req.body;
+        const b = req.body;
         const [result] = await conmysql.query(
-            'UPDATE clientes SET nombre = IFNULL(?, nombre), apellido = IFNULL(?, apellido), correo = IFNULL(?, correo), telefono = IFNULL(?, telefono) WHERE id = ?',
-            [nombre, apellido, correo, telefono, id]
+            'UPDATE clientes SET cli_nombre = IFNULL(?, cli_nombre), cli_identificacion = IFNULL(?, cli_identificacion), cli_correo = IFNULL(?, cli_correo), cli_telefono = IFNULL(?, cli_telefono) WHERE cli_id = ?',
+            [b.cli_nombre ?? b.nombre ?? null, b.cli_identificacion ?? null, b.cli_correo ?? b.correo ?? null, b.cli_telefono ?? b.telefono ?? null, id]
         );
         if (result.affectedRows === 0) return res.status(404).json({ message: 'Cliente no encontrado' });
         res.json({ message: 'Cliente actualizado parcialmente' });
@@ -112,7 +122,7 @@ export const patchCliente = async (req, res) => {
 // 6. Eliminar un cliente (DELETE)
 export const deleteCliente = async (req, res) => {
     try {
-        const [result] = await conmysql.query('DELETE FROM clientes WHERE id = ?', [req.params.id]);
+        const [result] = await conmysql.query('DELETE FROM clientes WHERE cli_id = ?', [req.params.id]);
         if (result.affectedRows === 0) return res.status(404).json({ message: 'Cliente no encontrado' });
         res.sendStatus(204);
     } catch (error) {

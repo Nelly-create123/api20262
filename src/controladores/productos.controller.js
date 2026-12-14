@@ -1,4 +1,5 @@
 import { conmysql } from '../bd.js';
+import { siguienteId, guardarImagen } from '../utilidades.js';
 
 export const getProductos = async (req, res) => {
     try {
@@ -40,9 +41,14 @@ export const postProducto = async (req, res) => {
         } = req.body;
 
         const codigoFinal = prod_codigo || `PROD-${Date.now()}`;
+        // la foto llega como data:image/...;base64 y se guarda en /uploads
+        const imagenFinal = guardarImagen(prod_imagen);
+        // el id no es AUTO_INCREMENT en la base, se calcula el siguiente
+        const prod_id = await siguienteId(conmysql, 'productos', 'prod_id');
 
-        const [rows] = await conmysql.query(
+        await conmysql.query(
             `INSERT INTO productos (
+                prod_id,
                 prod_codigo,
                 prod_nombre,
                 prod_descripcion,
@@ -51,8 +57,9 @@ export const postProducto = async (req, res) => {
                 prod_precio,
                 prod_activo,
                 prod_imagen
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
             [
+                prod_id,
                 codigoFinal,
                 prod_nombre,
                 prod_descripcion,
@@ -60,13 +67,13 @@ export const postProducto = async (req, res) => {
                 prod_stock_minimo,
                 prod_precio,
                 prod_activo,
-                prod_imagen
+                imagenFinal
             ]
         );
 
         res.status(201).json({
-            id: rows.insertId,
-            prod_id: rows.insertId,
+            id: prod_id,
+            prod_id,
             prod_codigo: codigoFinal,
             prod_nombre,
             prod_descripcion,
@@ -74,11 +81,11 @@ export const postProducto = async (req, res) => {
             prod_stock_minimo,
             prod_precio,
             prod_activo,
-            prod_imagen
+            prod_imagen: imagenFinal
         });
     } catch (error) {
         console.error(error);
-        return res.status(500).json({ message: "Algo salió mal" });
+        return res.status(500).json({ message: "Algo salió mal", error: error.message });
     }
 };
 
@@ -105,7 +112,7 @@ export const putProducto = async (req, res) => {
                 prod_stock_minimo = ?,
                 prod_precio = ?,
                 prod_activo = ?,
-                prod_imagen = ?
+                prod_imagen = IFNULL(?, prod_imagen)
             WHERE prod_id = ?`,
             [
                 prod_codigo,
@@ -115,7 +122,8 @@ export const putProducto = async (req, res) => {
                 prod_stock_minimo,
                 prod_precio,
                 prod_activo,
-                prod_imagen,
+                // foto nueva -> se guarda en /uploads; sin foto -> se queda la que tenía
+                guardarImagen(prod_imagen),
                 id
             ]
         );
