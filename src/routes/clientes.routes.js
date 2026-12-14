@@ -9,11 +9,19 @@ import {
     loginCliente
 } from '../controladores/clientes.controller.js';
 import { validarJWT } from '../middlewares/validar-jwt.js';
+import { loginUsuario } from '../controladores/usuarios.controller.js';
 
 const router = Router();
 
 // Ruta pública para obtener el JWT
-router.post('/login', loginCliente);
+// - con usuario y contraseña (tabla usuarios): { usr_usuario, usr_clave }
+// - con correo y teléfono (tabla clientes):    { correo, telefono }
+router.post('/login', (req, res) => {
+    if (req.body?.usr_usuario || req.body?.usuario) {
+        return loginUsuario(req, res);
+    }
+    return loginCliente(req, res);
+});
 
 // Rutas de consulta (públicas)
 router.get('/clientes', getClientes);
