@@ -18,12 +18,17 @@ export const siguienteId = async (conexion, tabla, columna) => {
     return rows[0].siguiente;
 };
 
-// Si la imagen llega como foto (data:image/...;base64,...) se guarda como archivo
-// en /uploads y se devuelve la ruta corta (/uploads/archivo.jpg) para la base de datos.
-// Si llega una URL normal se deja igual.
+// La foto llega como texto (data:image/...;base64,...) y se guarda TAL CUAL
+// en la base de datos (columna prod_imagen LONGTEXT).
+// Así no se pierde cuando Render se reinicia (Render borra los archivos subidos).
+// Si llega una URL normal también se deja igual.
 export const guardarImagen = (imagen) => {
     if (!imagen || typeof imagen !== 'string') return null;
+    return imagen;
+};
 
+// (Antes se guardaba como archivo en /uploads, pero Render gratis lo borra.)
+export const guardarImagenEnArchivo = (imagen) => {
     const coincide = imagen.match(/^data:image\/(png|jpe?g|webp|gif);base64,(.+)$/);
     if (!coincide) return imagen;
 
